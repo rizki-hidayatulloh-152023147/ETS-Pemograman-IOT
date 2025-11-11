@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Cuaca ESP32</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0a0e27;
+      min-height: 100vh;
+      padding: 20px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        radial-gradient(circle at 20% 30%, rgba(120, 119, 198, 0.15) 0%, transparent 50%),
+        radial-gradient(circle at 80% 70%, rgba(74, 86, 226, 0.15) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    .header {
+      text-align: center;
+      color: white;
+      margin-bottom: 48px;
+      animation: fadeInDown 0.8s ease;
+    }
+
+    .header h1 {
+      font-size: 2.8rem;
+      margin-bottom: 10px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #fff 0%, #a8b2ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header p {
+      font-size: 1.1rem;
+      color: rgba(255, 255, 255, 0.6);
+      font-weight: 400;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px;
+      margin-bottom: 48px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      animation: fadeInUp 0.8s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(135deg, rgba(120, 119, 198, 0.1) 0%, rgba(74, 86, 226, 0.05) 100%);
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+
+    .stat-card:hover::before {
+      opacity: 1;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-8px);
+      border-color: rgba(120, 119, 198, 0.3);
+      box-shadow: 0 20px 60px rgba(74, 86, 226, 0.2);
+    }
+
+    .stat-icon {
+      font-size: 3rem;
+      margin-bottom: 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .stat-label {
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 12px;
+      font-weight: 600;
+      position: relative;
+      z-index: 1;
+    }
+
+    .stat-value {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: #fff;
+      position: relative;
+      z-index: 1;
+    }
+
+    .stat-unit {
+      font-size: 1.2rem;
+      color: rgba(255, 255, 255, 0.5);
+      margin-left: 5px;
+      font-weight: 400;
+    }
+
+    .table-container {
+      background: rgba(255, 255, 255, 0.03);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+      animation: fadeInUp 1s ease;
+    }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 32px;
+    }
+
+    .table-title {
+      font-size: 1.5rem;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .refresh-btn {
+      background: linear-gradient(135deg, #7877c6 0%, #4a56e2 100%);
+      color: white;
+      border: none;
+      padding: 12px 28px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 20px rgba(74, 86, 226, 0.3);
+    }
+
+    .refresh-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 30px rgba(74, 86, 226, 0.5);
+    }
+
+    .refresh-btn:active {
+      transform: translateY(0);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    thead {
+      background: linear-gradient(135deg, rgba(120, 119, 198, 0.2) 0%, rgba(74, 86, 226, 0.2) 100%);
+    }
+
+    th {
+      padding: 20px 18px;
+      text-align: left;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.8rem;
+      letter-spacing: 1.5px;
+      color: rgba(255, 255, 255, 0.9);
+      border-bottom: 2px solid rgba(120, 119, 198, 0.3);
+    }
+
+    th:first-child {
+      border-top-left-radius: 12px;
+    }
+
+    th:last-child {
+      border-top-right-radius: 12px;
+    }
+
+    tbody tr {
+      transition: all 0.3s ease;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    tbody tr:hover {
+      background: rgba(120, 119, 198, 0.1);
+    }
+
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    td {
+      padding: 20px 18px;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .id-badge {
+      background: linear-gradient(135deg, #7877c6 0%, #4a56e2 100%);
+      color: white;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      display: inline-block;
+      font-size: 0.9rem;
+    }
+
+    .temp-value {
+      color: #ff6b6b;
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+
+    .humid-value {
+      color: #4ecdc4;
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+
+    .lux-value {
+      color: #ffd93d;
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+
+    .timestamp {
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.9rem;
+    }
+
+    @keyframes fadeInDown {
+      from {
+        opacity: 0;
+        transform: translateY(-30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(30px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 2rem;
+      }
+
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+
+      table {
+        font-size: 0.85rem;
+      }
+
+      th, td {
+        padding: 14px 10px;
+      }
+
+      .table-header {
+        flex-direction: column;
+        gap: 16px;
+        align-items: flex-start;
+      }
+    }
+
+    .no-data {
+      text-align: center;
+      padding: 60px 20px;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 1.1rem;
+    }
+
+    .loading {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 3px solid rgba(255,255,255,.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(120, 119, 198, 0.5);
+      border-radius: 5px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(120, 119, 198, 0.7);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🌤️ Dashboard Cuaca ESP32</h1>
+      <p>Monitoring Real-time via MQTT</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card" style="animation-delay: 0.1s;">
+        <div class="stat-icon">🌡️</div>
+        <div class="stat-label">Suhu Rata-rata</div>
+        <div class="stat-value">
+          <span id="avgTemp">--</span>
+          <span class="stat-unit">°C</span>
+        </div>
+      </div>
+
+      <div class="stat-card" style="animation-delay: 0.2s;">
+        <div class="stat-icon">💧</div>
+        <div class="stat-label">Kelembapan Rata-rata</div>
+        <div class="stat-value">
+          <span id="avgHumid">--</span>
+          <span class="stat-unit">%</span>
+        </div>
+      </div>
+
+      <div class="stat-card" style="animation-delay: 0.3s;">
+        <div class="stat-icon">☀️</div>
+        <div class="stat-label">Kecerahan Rata-rata</div>
+        <div class="stat-value">
+          <span id="avgLux">--</span>
+          <span class="stat-unit">Lux</span>
+        </div>
+      </div>
+
+      <div class="stat-card" style="animation-delay: 0.4s;">
+        <div class="stat-icon">📊</div>
+        <div class="stat-label">Total Data</div>
+        <div class="stat-value">
+          <span id="totalData">--</span>
+          <span class="stat-unit">records</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <div class="table-header">
+        <div class="table-title">📋 Riwayat Data Sensor</div>
+        <button class="refresh-btn" onclick="location.reload()">
+          <span class="loading" id="loadingIcon" style="display:none;"></span>
+          <span id="refreshText">🔄 Refresh</span>
+        </button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>🌡️ Suhu</th>
+            <th>💧 Kelembapan</th>
+            <th>☀️ Kecerahan</th>
+            <th>🕒 Waktu</th>
+          </tr>
+        </thead>
+        <tbody id="dataTable">
+          {% for row in data %}
+          <tr>
+            <td><span class="id-badge">{{ row['id'] }}</span></td>
+            <td><span class="temp-value">{{ row['suhu'] }}°C</span></td>
+            <td><span class="humid-value">{{ row['humid'] }}%</span></td>
+            <td><span class="lux-value">{{ row['lux'] }} Lux</span></td>
+            <td><span class="timestamp">{{ row['ts'] }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      {% if not data %}
+      <div class="no-data">
+        <p>⚠️ Belum ada data tersedia</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    // Fungsi untuk menghitung statistik
+    function calculateStats() {
+      const rows = document.querySelectorAll('#dataTable tr');
+      if (rows.length === 0) return;
+
+      let totalTemp = 0, totalHumid = 0, totalLux = 0;
+      let count = rows.length;
+
+      rows.forEach(row => {
+        const cells = row.querySelectorAll('td');
+        if (cells.length >= 4) {
+          totalTemp += parseFloat(cells[1].textContent) || 0;
+          totalHumid += parseFloat(cells[2].textContent) || 0;
+          totalLux += parseFloat(cells[3].textContent) || 0;
+        }
+      });
+
+      document.getElementById('avgTemp').textContent = (totalTemp / count).toFixed(1);
+      document.getElementById('avgHumid').textContent = (totalHumid / count).toFixed(1);
+      document.getElementById('avgLux').textContent = Math.round(totalLux / count);
+      document.getElementById('totalData').textContent = count;
+    }
+
+    // Jalankan saat halaman dimuat
+    window.addEventListener('load', calculateStats);
+  </script>
+</body>
+</html>
